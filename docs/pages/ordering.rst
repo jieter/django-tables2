@@ -4,7 +4,7 @@ Alternative column ordering
 .. _ordering-missing-values:
 
 Ordering missing values in list data
------------------------------------
+------------------------------------
 
 When using a list of dictionaries, set ``order_nulls_last=True`` to keep
 ``None`` values and missing keys at the end of the table in both ascending
