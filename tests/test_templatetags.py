@@ -289,6 +289,54 @@ class QuerystringReplaceTagTest(SimpleTestCase):
             dict(parse_qs(html[1:])), dict(parse_qs("q=foo&amp;_other_export_param=xls"))
         )
 
+    def test_export_url_omits_pagination(self):
+        template = Template('{% load django_tables2 %}{% export_url "csv" %}')
+        for page, per_page in [(2, 10), (5, 20)]:
+            with self.subTest(page=page, per_page=per_page):
+                request = build_request(f"?page={page}&per_page={per_page}&q=A&q=B&sort=-name")
+                self.assertEqual(
+                    template.render(Context({"request": request, "table": Table([]).paginate()})),
+                    "?q=A&amp;q=B&amp;sort=-name&amp;_export=csv",
+                )
+
+    def test_export_url_uses_table_pagination_fields(self):
+        table = Table([], prefix="orders-", page_field="p", per_page_field="size").paginate()
+        request = build_request("?page=blue&orders-p=2&orders-size=10&other-p=5")
+        expected = "?page=blue&amp;other-p=5&amp;_export=csv"
+
+        class View(ExportMixin):
+            context_table_name = "orders"
+
+        for tag, context in [
+            ('{% export_url "csv" %}', {"table": table}),
+            ('{% export_url "csv" %}', {"view": View(), "table": Table([]), "orders": table}),
+            ('{% export_url "csv" table=orders %}', {"table": Table([]), "orders": table}),
+        ]:
+            with self.subTest(tag=tag, context=context.keys()):
+                template = Template("{% load django_tables2 %}" + tag)
+                self.assertEqual(
+                    template.render(Context({"request": request, **context})), expected
+                )
+
+    def test_export_url_preserves_parameters_without_pagination(self):
+        template = Template('{% load django_tables2 %}{% export_url "csv" %}')
+        request = build_request("?page=cover&per_page=large")
+        for context in [{}, {"table": Table([])}]:
+            with self.subTest(context=context.keys()):
+                self.assertEqual(
+                    template.render(Context({"request": request, **context})),
+                    "?page=cover&amp;per_page=large&amp;_export=csv",
+                )
+
+    def test_export_url_keeps_custom_trigger_and_ordering(self):
+        template = Template('{% load django_tables2 %}{% export_url "csv" "page" %}')
+        table = Table([], page_field="page", per_page_field="sort").paginate()
+        request = build_request("?page=2&sort=-name&q=A")
+        self.assertEqual(
+            template.render(Context({"request": request, "table": table})),
+            "?page=csv&amp;sort=-name&amp;q=A",
+        )
+
     def test_render_attributes_test(self):
         template = Template('{% load django_tables2 %}{% render_attrs attrs class="table" %}')
         html = template.render(Context({}))

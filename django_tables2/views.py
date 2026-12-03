@@ -7,6 +7,8 @@ from django.views.generic.list import ListView
 from . import tables
 from .config import RequestConfig
 
+_CONTEXT_TABLE_KEY = "_django_tables2_table"
+
 
 class TableMixinBase:
     """Base mixin for the Single- and MultiTable class based views."""
@@ -150,6 +152,8 @@ class SingleTableMixin(TableMixinBase):
         context = super().get_context_data(**kwargs)
         table = self.get_table(**self.get_table_kwargs())
         context[self.get_context_table_name(table)] = table
+        # Export links need the view's table even when its template variable is renamed or shadowed.
+        context[_CONTEXT_TABLE_KEY] = table
         return context
 
 
