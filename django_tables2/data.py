@@ -172,7 +172,7 @@ class TableQuerysetData(TableData):
         for bound_column in self.table.columns:
             aliases[bound_column.order_by_alias] = bound_column.order_by
         try:
-            return next(segment(self.data.query.order_by, aliases))
+            return next(segment(OrderByTuple(self.data.query.order_by), aliases))
         except StopIteration:
             pass
 
@@ -210,7 +210,9 @@ class TableQuerysetData(TableData):
 
         # Traditional ordering
         if accessors:
-            order_by_accessors = (a.for_queryset() for a in accessors)
+            order_by_accessors = (
+                a.for_queryset() if isinstance(a, OrderBy) else a for a in accessors
+            )
             self.data = self.data.order_by(*order_by_accessors)
 
     @cached_property

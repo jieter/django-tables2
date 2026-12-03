@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from django.db.models import F, OrderBy
+from django.db.models.functions import Lower
 from django.test import TestCase
 
 import django_tables2 as tables
@@ -301,3 +303,84 @@ class OrderingTest(TestCase):
         self.assertIn("ascending", table.columns[0].attrs["th"]["class"])
         self.assertIn("sort", table.columns[0].attrs["th"]["class"])
         self.assertIn("canOrder", table.columns[1].attrs["th"]["class"])
+
+
+class QuerysetExpressionOrderingTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        for name in ("bob", "ALICE", "alice", "Zoe"):
+            Person.objects.create(first_name=name, last_name="Example")
+
+    def test_expression_and_field_name(self):
+        class PersonTable(tables.Table):
+            name = tables.Column(order_by=(Lower("first_name"), "pk"))
+
+        table = PersonTable(Person.objects.order_by(Lower("first_name"), "pk"))
+        self.assertEqual(table.order_by, ("name",))
+        self.assertEqual(
+            [row.record.first_name for row in table.rows], ["ALICE", "alice", "bob", "Zoe"]
+        )
+        table.order_by = "-name"
+        self.assertEqual(
+            [row.record.first_name for row in table.rows], ["Zoe", "bob", "alice", "ALICE"]
+        )
+
+    def test_single_expression_and_inferred_direction(self):
+        expression = (F("pk") + 0).desc(nulls_last=True)
+
+        class PersonTable(tables.Table):
+            number = tables.Column(order_by=expression)
+
+        qs = Person.objects.order_by((F("pk") + 0).asc(nulls_first=True))
+        table = PersonTable(qs)
+        self.assertEqual(table.order_by, ("-number",))
+        self.assertEqual(list(table.data), list(qs))
+        cloned = expression.copy().reverse_ordering()
+        self.assertEqual(PersonTable(qs.order_by(cloned)).order_by, ("-number",))
+        table.order_by = "number"
+        self.assertEqual(list(table.data), list(qs.order_by(expression)))
+        self.assertTrue(expression.descending)
+        self.assertTrue(expression.nulls_last)
+
+    def test_reversing_null_placement(self):
+        Person.objects.filter(first_name="ALICE").update(website="b.example")
+        Person.objects.filter(first_name="Zoe").update(website="a.example")
+
+        class PersonTable(tables.Table):
+            website = tables.Column(order_by=(F("website").asc(nulls_last=True), "pk"))
+
+        table = PersonTable(Person.objects.all(), order_by="website")
+        self.assertEqual(
+            [row.record.first_name for row in table.rows], ["Zoe", "ALICE", "bob", "alice"]
+        )
+        table.order_by = "-website"
+        self.assertEqual(
+            [row.record.first_name for row in table.rows], ["alice", "bob", "ALICE", "Zoe"]
+        )
+
+    def test_database_expression_controls_its_ordering(self):
+        class CaseInsensitiveOrder(OrderBy):
+            template = "LOWER(%(expression)s) %(ordering)s"
+
+        class CaseInsensitiveName(F):
+            def asc(self, **kwargs):
+                return CaseInsensitiveOrder(self, **kwargs)
+
+        class PersonTable(tables.Table):
+            name = tables.Column(order_by=(CaseInsensitiveName("first_name"), "pk"))
+
+        table = PersonTable(Person.objects.all(), order_by="name")
+        self.assertEqual(
+            [row.record.first_name for row in table.rows], ["ALICE", "alice", "bob", "Zoe"]
+        )
+        table.order_by = "-name"
+        self.assertEqual(
+            [row.record.first_name for row in table.rows], ["Zoe", "bob", "alice", "ALICE"]
+        )
+
+    def test_expression_requires_queryset_when_sorting(self):
+        class PersonTable(tables.Table):
+            name = tables.Column(order_by=Lower("first_name"))
+
+        with self.assertRaisesMessage(TypeError, "Django ordering expressions require a QuerySet"):
+            PersonTable([{"name": "Zoe"}], order_by="name")

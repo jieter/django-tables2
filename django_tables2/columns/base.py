@@ -193,8 +193,8 @@ class Column:
         footer (str, callable): Defines the footer of this column. If a callable
             is passed, it can take optional keyword arguments `column`,
             `bound_column` and `table`.
-        order_by (str, tuple or `.Accessor`): Allows one or more accessors to be
-            used for ordering rather than *accessor*.
+        order_by: One or more accessors to use for ordering. Tables backed by a
+            ``QuerySet`` can also use Django query expressions.
         orderable (bool): If `False`, this column will not be allowed to
             influence row ordering/sorting.
         verbose_name (str): A human readable version of the column name.
@@ -287,7 +287,8 @@ class Column:
         self.attrs = attrs or getattr(self, "attrs", {})
 
         # massage order_by into an OrderByTuple or None
-        order_by = (order_by,) if isinstance(order_by, str) else order_by
+        if isinstance(order_by, str) or hasattr(order_by, "resolve_expression"):
+            order_by = (order_by,)
         self.order_by = OrderByTuple(order_by) if order_by is not None else None
         if empty_values is not None:
             self.empty_values = empty_values
