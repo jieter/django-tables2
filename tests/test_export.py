@@ -8,6 +8,7 @@ import pytz
 import yaml
 from django.core.exceptions import ImproperlyConfigured
 from django.shortcuts import render
+from django.template import Context, Template
 from django.test import TestCase
 from openpyxl import load_workbook
 
@@ -172,6 +173,25 @@ class ExportViewTest(TestCase):
 
         response = View.as_view()(build_request("/?export_to=json"))
         self.assertEqual(json.loads(response.getvalue().decode("utf8")), EXPECTED_JSON)
+
+    def test_export_url_uses_the_views_table_with_a_dynamic_context_name(self):
+        class InventoryView(View):
+            def get_context_table_name(self, table):
+                return "inventory"
+
+            def get_table_kwargs(self):
+                return {"prefix": "items-"}
+
+            def get_context_data(self, **kwargs):
+                context = super().get_context_data(**kwargs)
+                context["table"] = Table([], page_field="batch").paginate()
+                return context
+
+        request = build_request("/?items-page=2&batch=1")
+        response = InventoryView.as_view()(request)
+        template = Template('{% load django_tables2 %}{% export_url "csv" %}')
+        href = template.render(Context({**response.context_data, "request": request}))
+        self.assertEqual(href, "?batch=1&amp;_export=csv")
 
     def test_should_support_custom_filename(self):
         class View(ExportMixin, tables.SingleTableView):

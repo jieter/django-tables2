@@ -149,8 +149,15 @@ to render a link to export the data as ``csv``::
 
     {% export_url "csv" %}
 
-This will make sure any other query string parameters will be preserved, for example
-in combination when filtering table items.
+The export contains all filtered rows, so the link omits the table's current page and
+page size. Filters and ordering are preserved. The tag uses the single-table
+view's table, or the template variable ``table`` in a function-based view. It
+respects the table's prefix and custom pagination field names. You can also
+select the table explicitly::
+
+    {% export_url "csv" table=orders %}
+
+Without a paginated table, the tag keeps the query parameters.
 
 If you want to render more than one button, you could use something like this::
 

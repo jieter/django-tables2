@@ -13,6 +13,7 @@ from django.utils.http import urlencode
 import django_tables2 as tables
 from django_tables2.paginators import LazyPaginator
 from django_tables2.utils import AttributeDict
+from django_tables2.views import _CONTEXT_TABLE_KEY
 
 register = template.Library()
 kwarg_re = re.compile(r"(?:(.+)=)?(.+)")
@@ -65,7 +66,8 @@ class QuerystringReplaceNode(Node):
             if key not in ("", None):
                 params[key] = value
         for removal in self.removals:
-            params.pop(removal.resolve(context), None)
+            key = removal if isinstance(removal, str) else removal.resolve(context)
+            params.pop(key, None)
 
         value = escape("?" + urlencode(params, doseq=True))
 
@@ -218,9 +220,9 @@ register.filter("unlocalize", l10n_register.filters["unlocalize"])
 
 
 @register.simple_tag(takes_context=True)
-def export_url(context, export_format, export_trigger_param=None):
+def export_url(context, export_format, export_trigger_param=None, *, table=None):
     """
-    Return an export URL for the given file `export_format`, preserving current query string parameters.
+    Return an export URL for the given format, omitting pagination for the exported table.
 
     Example for a page requested with querystring ``?q=blue``::
 
@@ -230,14 +232,24 @@ def export_url(context, export_format, export_trigger_param=None):
 
         ?q=blue&amp;_export=csv
     """
-    if export_trigger_param is None and "view" in context:
-        export_trigger_param = getattr(context["view"], "export_trigger_param", None)
-
+    view = context.get("view")
+    if export_trigger_param is None:
+        export_trigger_param = getattr(view, "export_trigger_param", None)
     export_trigger_param = export_trigger_param or "_export"
 
-    return QuerystringReplaceNode(
-        updates={export_trigger_param: export_format}, removals=[]
-    ).render(context)
+    if table is None:
+        table = context.get(_CONTEXT_TABLE_KEY)
+        if table is None and not isinstance(view, tables.SingleTableMixin):
+            table = context.get(getattr(view, "context_table_name", "table"))
+    removals = []
+    if isinstance(table, tables.Table) and hasattr(table, "page"):
+        removals = [
+            field
+            for field in (table.prefixed_page_field, table.prefixed_per_page_field)
+            if field not in (export_trigger_param, table.prefixed_order_by_field)
+        ]
+
+    return QuerystringReplaceNode({export_trigger_param: export_format}, removals).render(context)
 
 
 @register.filter
