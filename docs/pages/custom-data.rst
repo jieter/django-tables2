@@ -177,6 +177,28 @@ methods on tables::
 
 See :ref:`table.render_foo` for a list of arguments that can be accepted.
 
+When ``accessor=None`` (the default), the bound column uses the column name as
+its accessor. To reuse a column's renderer for a related object in one table
+and the whole row in another, pass ``record`` explicitly from the second table::
+
+    class UsernameColumn(tables.Column):
+        def render(self, value):
+            return value.get_username()
+
+    class LogTable(tables.Table):
+        username = UsernameColumn(accessor="owner")
+
+    class UserTable(tables.Table):
+        username = UsernameColumn(empty_values=(), order_by="username")
+
+        def render_username(self, record, column):
+            return column.render(record)
+
+``empty_values=()`` lets the render hook run even when the default accessor
+finds no value. It applies only to ``UserTable``; a log with a missing owner
+still uses the normal empty-cell display. ``order_by`` keeps sorting based on
+the actual username rather than the custom renderer.
+
 For complicated columns, you may want to return HTML from the
 :meth:`~Column.render` method. Make sure to use Django's html formatting functions::
 
