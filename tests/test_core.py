@@ -79,6 +79,25 @@ class CoreTest(SimpleTestCase):
 
         self.assertEqual(len(MayorlessCityTable.base_columns), 3)
 
+    def test_inherited_meta(self):
+        class PersonTable(tables.Table):
+            class Meta:
+                model = Person
+                fields = ("first_name", "last_name")
+                order_by = "first_name"
+                template_name = "django_tables2/bootstrap.html"
+
+        class FirstNameTable(PersonTable):
+            last_name = None
+
+        class ChildTable(FirstNameTable):
+            pass
+
+        table = ChildTable([{"first_name": "Bob"}, {"first_name": "Alice"}])
+        self.assertEqual(table.columns.names(), ["first_name"])
+        self.assertEqual(table.template_name, "django_tables2/bootstrap.html")
+        self.assertEqual(table.rows[0].get_cell("first_name"), "Alice")
+
     def test_metaclass_inheritance(self):
         class Tweaker(type):
             """Add an attribute "tweaked" to all classes."""

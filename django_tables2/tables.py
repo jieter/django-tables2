@@ -101,7 +101,11 @@ class DeclarativeColumnsMetaclass(type):
                 base_columns[column_name].localize = localize_column
 
         attrs["base_columns"] = base_columns
-        return super().__new__(mcs, name, bases, attrs)
+        table = super().__new__(mcs, name, bases, attrs)
+        # Inherit options without regenerating model columns removed by a parent.
+        if "Meta" not in attrs and hasattr(table, "Meta"):
+            table._meta = TableOptions(table.Meta, name)
+        return table
 
 
 class TableOptions:
@@ -339,11 +343,11 @@ class Table(metaclass=DeclarativeColumnsMetaclass):
             else:
                 sequence = ("...",)
 
-        sequence = Sequence(sequence)
-        self._sequence = sequence.expand(base_columns.keys())
+        sequence = Sequence(sequence).expand(base_columns.keys())
 
-        # reorder columns based on sequence.
+        # Inherited fields may include columns removed by a subclass.
         base_columns = OrderedDict((x, base_columns[x]) for x in sequence if x in base_columns)
+        self._sequence = Sequence(base_columns)
         self.columns = BoundColumns(self, base_columns)
         # `None` value for order_by means no order is specified. This means we
         # `shouldn't touch our data's ordering in any way. *However*
