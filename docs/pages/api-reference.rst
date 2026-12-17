@@ -53,7 +53,7 @@ API Reference
         `class Meta` defined, you need to specify the parent's `Meta` class as
         the parent for the `class Meta` in the child::
 
-            class PersonTable(table.Table):
+            class PersonTable(tables.Table):
                 class Meta:
                     model = Person
                     exclude = ("email", )
@@ -62,8 +62,22 @@ API Reference
                 class Meta(PersonTable.Meta):
                     exclude = ()
 
-        All attributes are overwritten if defined in the child's `class Meta`,
-        no merging is attempted.
+        A value defined in the child's `class Meta` replaces the inherited
+        value for that option. Column inheritance is separate. The child
+        table starts with the parent's columns, including columns generated
+        from model fields. Changing ``Meta.fields`` controls which model
+        columns are generated for the child. Use ``Meta.exclude`` to remove
+        columns inherited from the parent::
+
+            class PersonContactTable(tables.Table):
+                class Meta:
+                    model = Person
+                    fields = ("name", "email")
+
+            class PersonNameTable(PersonContactTable):
+                class Meta(PersonContactTable.Meta):
+                    fields = ("name",)
+                    exclude = ("email",)
 
     Arguments:
         attrs (`dict`): Add custom HTML attributes to the table.
