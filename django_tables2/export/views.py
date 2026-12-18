@@ -25,6 +25,10 @@ class ExportMixin:
         dataset_kwargs (dictionary): passed as `**kwargs` to `tablib.Dataset` constructor::
 
             dataset_kwargs = {"title": "My custom tab title"}
+
+        export_kwargs_by_format (dictionary): options for `tablib.Dataset.export` by format::
+
+            export_kwargs_by_format = {"csv": {"delimiter": ";"}}
     """
 
     export_class = TableExport
@@ -32,6 +36,7 @@ class ExportMixin:
     export_trigger_param = "_export"
     exclude_columns = ()
     dataset_kwargs = None
+    export_kwargs_by_format = None
 
     export_formats = (TableExport.CSV,)
 
@@ -42,11 +47,17 @@ class ExportMixin:
         return self.dataset_kwargs
 
     def create_export(self, export_format):
+        # Keep custom exporter constructors compatible when no options are configured.
+        kwargs = {}
+        if self.export_kwargs_by_format and export_format in self.export_kwargs_by_format:
+            kwargs["export_kwargs"] = self.export_kwargs_by_format[export_format]
+
         exporter = self.export_class(
             export_format=export_format,
             table=self.get_table(**self.get_table_kwargs()),
             exclude_columns=self.exclude_columns,
             dataset_kwargs=self.get_dataset_kwargs(),
+            **kwargs,
         )
 
         return exporter.response(filename=self.get_export_filename(export_format))

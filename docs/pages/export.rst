@@ -136,6 +136,28 @@ If you use the ``django_tables2.export.ExportMixin``, simply add a ``dataset_kwa
 or override the ``ExportMixin.get_dataset_kwargs`` method to return the kwargs dictionary dynamically.
 
 
+Format-specific export options
+------------------------------
+
+Tablib applies options such as the CSV delimiter when it writes the dataset.
+Pass these options to ``TableExport`` using ``export_kwargs``::
+
+    exporter = TableExport("csv", table, export_kwargs={"delimiter": ";"})
+    response = exporter.response("people.csv")
+
+With ``ExportMixin``, use ``export_kwargs_by_format`` to configure each format separately::
+
+    class View(ExportMixin, tables.SingleTableView):
+        table_class = MyTable
+        model = Person
+        export_formats = ("csv", "json")
+        export_kwargs_by_format = {"csv": {"delimiter": ";"}}
+
+This view exports semicolon-separated CSV and uses Tablib's defaults for JSON.
+If you supply a custom ``export_class``, its constructor must accept ``export_kwargs``
+for formats listed in ``export_kwargs_by_format``.
+
+
 Generating export URLs
 ----------------------
 .. note::
