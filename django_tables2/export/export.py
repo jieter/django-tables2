@@ -22,6 +22,8 @@ class TableExport:
 
         dataset_kwargs (dictionary): passed as `**kwargs` to `tablib.Dataset` constructor
 
+        export_kwargs (dictionary): passed to `tablib.Dataset.export` for the selected format
+
     """
 
     CSV = "csv"
@@ -44,11 +46,14 @@ class TableExport:
         YAML: "text/yaml; charset=utf-8",
     }
 
-    def __init__(self, export_format, table, exclude_columns=None, dataset_kwargs=None):
+    def __init__(
+        self, export_format, table, exclude_columns=None, dataset_kwargs=None, export_kwargs=None
+    ):
         if not self.is_valid_format(export_format):
             raise TypeError(f'Export format "{export_format}" is not supported.')
 
         self.format = export_format
+        self.export_kwargs = export_kwargs or {}
         self.dataset = self.table_to_dataset(table, exclude_columns, dataset_kwargs)
 
     def table_to_dataset(self, table, exclude_columns, dataset_kwargs=None):
@@ -81,7 +86,7 @@ class TableExport:
 
     def export(self):
         """Return the string/bytes for the current export format."""
-        return self.dataset.export(self.format)
+        return self.dataset.export(self.format, **self.export_kwargs)
 
     def response(self, filename=None):
         """

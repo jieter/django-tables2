@@ -110,6 +110,12 @@ class TableExportTest(TestCase):
         )
         self.assertEqual(exporter.export(), CSV_SEP.join(expected) + CSV_SEP)
 
+    def test_csv_export_kwargs(self):
+        table = Table([{"first_name": "Jan", "last_name": "van;Dijk"}])
+        exporter = TableExport("csv", table, export_kwargs={"delimiter": ";"})
+        expected = ("First name;Last name", 'Jan;"van;Dijk"')
+        self.assertEqual(exporter.export(), CSV_SEP.join(expected) + CSV_SEP)
+
     def test_export_dataset_kwargs(self):
         table = Table(
             [
@@ -147,6 +153,28 @@ class ExportViewTest(TestCase):
 
         self.assertIn("Yildiz", html)
         self.assertNotIn("Lindy", html)
+
+    def test_export_kwargs_by_format(self):
+        class CustomView(View):
+            export_kwargs_by_format = {"csv": {"delimiter": ";"}}
+
+        view = CustomView.as_view()
+        response = view(build_request("/?_export=csv"))
+        self.assertEqual(response.content.decode(), EXPECTED_CSV.replace(",", ";"))
+
+        response = view(build_request("/?_export=json"))
+        self.assertEqual(json.loads(response.content), EXPECTED_JSON)
+
+    def test_unconfigured_format_supports_existing_exporter_signature(self):
+        class CustomExport(TableExport):
+            def __init__(self, export_format, table, exclude_columns, dataset_kwargs):
+                super().__init__(export_format, table, exclude_columns, dataset_kwargs)
+
+        view = View.as_view(
+            export_class=CustomExport, export_kwargs_by_format={"csv": {"delimiter": ";"}}
+        )
+        response = view(build_request("/?_export=json"))
+        self.assertEqual(json.loads(response.content), EXPECTED_JSON)
 
     def test_should_raise_error_for_unsupported_file_type(self):
         table = Table([])
