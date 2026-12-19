@@ -134,7 +134,7 @@ class OrderBy(str):
 
 class OrderByTuple(tuple):
     """
-    Store ordering as (as `.OrderBy` objects).
+    Store ordering terms as field names or Django query expressions.
 
     The `~.Table.order_by` property is always converted to an `.OrderByTuple` object.
     This class is essentially just a `tuple` with some useful extras.
@@ -154,13 +154,16 @@ class OrderByTuple(tuple):
     def __new__(cls, iterable):
         transformed = []
         for item in iterable:
-            if not isinstance(item, OrderBy):
-                item = OrderBy(item)
+            if not isinstance(item, (OrderBy, models.OrderBy)):
+                if hasattr(item, "resolve_expression"):
+                    item = item.asc()
+                else:
+                    item = OrderBy(item)
             transformed.append(item)
         return super().__new__(cls, transformed)
 
     def __str__(self):
-        return ",".join(self)
+        return ",".join(map(str, self))
 
     def __contains__(self, name):
         """
@@ -182,7 +185,7 @@ class OrderByTuple(tuple):
         """
         name = OrderBy(name).bare
         for order_by in self:
-            if order_by.bare == name:
+            if isinstance(order_by, OrderBy) and order_by.bare == name:
                 return True
         return False
 
@@ -208,7 +211,7 @@ class OrderByTuple(tuple):
         """
         if isinstance(index, str):
             for order_by in self:
-                if order_by == index or order_by.bare == index:
+                if isinstance(order_by, OrderBy) and (order_by == index or order_by.bare == index):
                     return order_by
             raise KeyError
         return super().__getitem__(index)
@@ -218,6 +221,8 @@ class OrderByTuple(tuple):
         accessors = []
         reversing = []
         for order_by in self:
+            if isinstance(order_by, models.OrderBy):
+                raise TypeError("Django ordering expressions require a QuerySet")
             accessors.append(Accessor(order_by.bare))
             reversing.append(order_by.is_descending)
 
@@ -277,7 +282,10 @@ class OrderByTuple(tuple):
             >>> order_by.opposite
             ('-name', 'age')
         """
-        return type(self)(o.opposite for o in self)
+        return type(self)(
+            term.copy().reverse_ordering() if isinstance(term, models.OrderBy) else term.opposite
+            for term in self
+        )
 
 
 class Accessor(str):
@@ -488,6 +496,22 @@ class AttributeDict(OrderedDict):
         return format_html_join(" ", '{}="{}"', self._iteritems())
 
 
+def _ordering_key(term):
+    if not isinstance(term, models.OrderBy):
+        return term
+    # Django expression equality uses constructor arguments, even after reverse_ordering().
+    # For subclasses, also retain their own equality to avoid matching distinct expressions.
+    return (
+        type(term),
+        term.expression,
+        term.template,
+        term.descending,
+        term.nulls_first,
+        term.nulls_last,
+        term if type(term) is not models.OrderBy else None,
+    )
+
+
 def segment(sequence, aliases):
     """
     Translate a flat sequence of items into a set of prefixed aliases.
@@ -512,7 +536,9 @@ def segment(sequence, aliases):
             OrderBy(alias).opposite: OrderByTuple(parts).opposite,
         }
         for valias, vparts in variants.items():
-            if list(sequence[: len(vparts)]) == list(vparts):
+            if list(map(_ordering_key, sequence[: len(vparts)])) == list(
+                map(_ordering_key, vparts)
+            ):
                 tail_aliases = dict(aliases)
                 del tail_aliases[alias]
                 tail_sequence = sequence[len(vparts) :]

@@ -1,6 +1,7 @@
 # Change log
 
 ## unreleased
+- Support Django query expressions in `Column.order_by` for queryset-backed tables.
 - Restore the previous `table.context` after `{% render_table %}` instead of deleting it,
   fixing an `AttributeError` when the tag is used on the same table instance twice in the same rendering pass.
 - Add trove classifier for Django 6.1

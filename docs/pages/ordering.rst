@@ -42,6 +42,17 @@ names of the columns the database should use to sort it::
 
 `~.Accessor` syntax can be used as well, as long as they point to a model field.
 
+For a table backed by a ``QuerySet``, ``order_by`` also accepts Django query
+expressions, on their own or together with field names. For example, to sort
+names case-insensitively and break ties by primary key::
+
+    from django.db.models.functions import Lower
+
+    class PersonTable(tables.Table):
+        name = tables.Column(order_by=(Lower("first_name"), "pk"))
+
+Selecting descending order reverses each term, including the tie-breaker.
+
 If ordering does not make sense for a particular column, it can be disabled via
 the ``orderable`` argument::
 
