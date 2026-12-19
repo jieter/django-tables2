@@ -1,8 +1,9 @@
 from datetime import datetime
 
-from django.db.models import F, OrderBy
+from django.db.models import F, OrderBy, QuerySet
 from django.db.models.functions import Lower
 from django.test import TestCase
+from django.utils.functional import SimpleLazyObject
 
 import django_tables2 as tables
 from django_tables2 import RequestConfig
@@ -310,6 +311,47 @@ class QuerysetExpressionOrderingTest(TestCase):
     def setUpTestData(cls):
         for name in ("bob", "ALICE", "alice", "Zoe"):
             Person.objects.create(first_name=name, last_name="Example")
+
+    def test_sliced_expression_ordering_with_pagination(self):
+        class PersonTable(tables.Table):
+            name = tables.Column(order_by=(Lower("first_name"), "pk"))
+
+        qs = Person.objects.order_by(Lower("first_name").desc(), "-pk")[1:3]
+        table = PersonTable(qs)
+        RequestConfig(build_request("/?page=2&per_page=1")).configure(table)
+        self.assertEqual(table.order_by, ("-name",))
+        self.assertEqual(table.columns["name"].order_by_alias.next, "name")
+        self.assertEqual(table.paginator.count, 2)
+        self.assertEqual([row.record.first_name for row in table.page.object_list], ["alice"])
+        with self.assertRaises(TypeError):
+            RequestConfig(build_request("/?sort=name")).configure(table)
+
+    def test_sliced_expression_ordering_runs_custom_hook(self):
+        class PersonTable(tables.Table):
+            name = tables.Column(order_by=Lower("first_name"))
+
+            def order_name(self, queryset, is_descending):
+                return queryset[:1], True
+
+        qs = Person.objects.order_by(Lower("first_name"))[:3]
+        table = PersonTable(qs)
+        self.assertEqual(table.order_by, ("name",))
+        self.assertEqual(len(table.rows), 1)
+
+    def test_sliced_queryset_order_by_override(self):
+        class AnnotatedQuerySet(QuerySet):
+            def order_by(self, *fields):
+                if self.query.is_sliced:
+                    return self.annotate(display_name=Lower("first_name"))
+                return super().order_by(*fields)
+
+        class PersonTable(tables.Table):
+            name = tables.Column(order_by=Lower("first_name"))
+
+        qs = AnnotatedQuerySet(Person).order_by(Lower("first_name"))[:2]
+        for data in (qs, SimpleLazyObject(lambda: qs)):
+            table = PersonTable(data)
+            self.assertEqual([row.record.display_name for row in table.rows], ["alice", "alice"])
 
     def test_expression_and_field_name(self):
         class PersonTable(tables.Table):

@@ -1,5 +1,6 @@
 import warnings
 
+from django.db import models
 from django.utils.functional import cached_property
 
 from .utils import OrderBy, OrderByTuple, segment
@@ -206,6 +207,19 @@ class TableQuerysetData(TableData):
 
         # custom ordering
         if modified_any:
+            return
+
+        # Django forbids reordering a slice. Keep an already matching expression
+        # order without reapplying it, after giving custom ordering its turn.
+        if (
+            isinstance(self.data, models.QuerySet)
+            and self.data.query.is_sliced
+            and getattr(self.data.order_by, "__func__", None) is models.QuerySet.order_by
+            and self.data.query.standard_ordering
+            and not self.data.query.extra_order_by
+            and any(isinstance(term, models.OrderBy) for term in accessors)
+            and self.ordering == aliases
+        ):
             return
 
         # Traditional ordering
