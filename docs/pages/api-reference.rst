@@ -282,6 +282,7 @@ Columns
 
 .. autoclass:: django_tables2.columns.DateColumn
     :members:
+    :exclude-members: from_field
 
 
 `.DateTimeColumn`
@@ -289,6 +290,7 @@ Columns
 
 .. autoclass:: django_tables2.columns.DateTimeColumn
     :members:
+    :exclude-members: from_field
 
 
 `.EmailColumn`
@@ -296,6 +298,7 @@ Columns
 
 .. autoclass:: django_tables2.columns.EmailColumn
     :members:
+    :exclude-members: from_field
 
 
 `.FileColumn`
@@ -303,6 +306,7 @@ Columns
 
 .. autoclass:: django_tables2.columns.FileColumn
     :members:
+    :exclude-members: from_field
 
 
 `.JSONColumn`
@@ -310,6 +314,7 @@ Columns
 
 .. autoclass:: django_tables2.columns.JSONColumn
     :members:
+    :exclude-members: from_field
 
 `.LinkColumn`
 ~~~~~~~~~~~~~
@@ -322,6 +327,7 @@ Columns
 
 .. autoclass:: django_tables2.columns.ManyToManyColumn
     :members:
+    :exclude-members: from_field
 
 `.TemplateColumn`
 ~~~~~~~~~~~~~~~~~
@@ -335,6 +341,7 @@ Columns
 
 .. autoclass:: django_tables2.columns.URLColumn
     :members:
+    :exclude-members: from_field
 
 Views, view mixins and paginators
 ---------------------------------
