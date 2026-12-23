@@ -1,8 +1,9 @@
 import gc
 import inspect
 import sys
+import types
 import weakref
-from functools import partial
+from functools import partial, wraps
 from typing import TYPE_CHECKING
 from unittest import mock
 
@@ -293,6 +294,39 @@ class SignatureTest(TestCase):
 
         assert signature(Foo()) == (("bar",), "kwargs")
         assert signature(partial(baz, 1)) == (("qux",), None)
+
+    def test_signature_other_callables_inspected_each_time(self):
+        class Foo:
+            def __call__(self, bar):
+                pass
+
+        def baz(bar, qux):
+            pass
+
+        callables = [Foo(), partial(baz, 1), len, types.MethodType(len, Foo())]
+        with mock.patch("inspect.signature", wraps=inspect.signature) as spy:
+            for fn in callables + callables:
+                signature(fn)
+        assert spy.call_count == 2 * len(callables)
+
+    def test_signature_functions_with_the_same_decorator(self):
+        def decorator(fn):
+            @wraps(fn)
+            def wrapper(*args, **kwargs):
+                return fn(*args, **kwargs)
+
+            return wrapper
+
+        @decorator
+        def foo(bar):
+            pass
+
+        @decorator
+        def baz(qux, quux):
+            pass
+
+        assert signature(foo) == (("bar",), None)
+        assert signature(baz) == (("qux", "quux"), None)
 
     def test_catch_all_kwargs(self):
         def foo(bar, baz, **kwargs):
