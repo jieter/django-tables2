@@ -1,4 +1,6 @@
+import inspect
 from itertools import count
+from unittest import mock
 
 from django.db import models
 from django.test import SimpleTestCase
@@ -7,6 +9,32 @@ import django_tables2 as tables
 
 
 class RowsTest(SimpleTestCase):
+    def test_signature_inspected_once_per_callable(self):
+        """Rendering more rows does not inspect the same callables again."""
+
+        class SimpleTable(tables.Table):
+            name = tables.Column()
+            age = tables.Column(linkify=lambda record: f"/people/{record['age']}/")
+
+            def render_name(self, value):
+                return value.upper()
+
+        table = SimpleTable([{"name": "Bradley", "age": 20}] * 10)
+        first_row, *other_rows = table.rows
+
+        def render(row):
+            list(row)
+            [row.get_cell_value(column.name) for column in table.columns]
+
+        with mock.patch("inspect.signature", wraps=inspect.signature) as spy:
+            render(first_row)
+            calls_for_first_row = spy.call_count
+            for row in other_rows:
+                render(row)
+
+        self.assertGreater(calls_for_first_row, 0)
+        self.assertEqual(spy.call_count, calls_for_first_row)
+
     def test_bound_rows(self):
         class SimpleTable(tables.Table):
             name = tables.Column()
