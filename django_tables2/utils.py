@@ -1,6 +1,8 @@
 import inspect
 import sys
+import types
 import warnings
+import weakref
 from collections import OrderedDict
 from functools import total_ordering
 from itertools import chain
@@ -525,6 +527,10 @@ def segment(sequence, aliases):
                     yield tuple([valias])
 
 
+_signature_cache = weakref.WeakKeyDictionary()
+_bound_signature_cache = weakref.WeakKeyDictionary()
+
+
 def signature(fn):
     """
     Return an (arguments, kwargs)-tuple.
@@ -533,7 +539,26 @@ def signature(fn):
      - the name of the ** kwarg catch all.
 
     The self-argument for methods is always removed.
+
+    Inspecting a signature is slow and tables do it for every cell, so the result is
+    cached for functions and methods. A method is cached by its underlying function,
+    because each attribute access creates a new bound method. The caches hold weak
+    references, so functions created at runtime can still be garbage collected.
     """
+    if isinstance(fn, types.MethodType) and isinstance(fn.__func__, types.FunctionType):
+        cache, key = _bound_signature_cache, fn.__func__
+    elif isinstance(fn, types.FunctionType):
+        cache, key = _signature_cache, fn
+    else:
+        return _signature(fn)
+
+    if key not in cache:
+        cache[key] = _signature(fn)
+    return cache[key]
+
+
+def _signature(fn):
+    """Inspect ``fn`` and return the (arguments, kwargs)-tuple described in `signature`."""
     signature = inspect.signature(fn, **SIGNATURE_KWARGS)
 
     args = []

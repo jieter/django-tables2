@@ -1,5 +1,11 @@
+import gc
+import inspect
 import sys
+import types
+import weakref
+from functools import partial, wraps
 from typing import TYPE_CHECKING
+from unittest import mock
 
 from django.db import models
 from django.test import TestCase
@@ -248,6 +254,79 @@ class SignatureTest(TestCase):
         args, keywords = signature(obj.baz)
         assert args == ("bar",)
         assert keywords == "boo"
+
+    def test_signature_function_and_bound_method(self):
+        class Foo:
+            def bar(self, baz):
+                pass
+
+        assert signature(Foo().bar) == (("baz",), None)
+        assert signature(Foo.bar) == (("self", "baz"), None)
+        assert signature(Foo().bar) == (("baz",), None)
+
+    def test_signature_method_inspected_once_for_all_instances(self):
+        class Foo:
+            def bar(self, baz):
+                pass
+
+        signature(Foo().bar)
+        with mock.patch("inspect.signature", wraps=inspect.signature) as spy:
+            assert signature(Foo().bar) == (("baz",), None)
+        assert spy.call_count == 0
+
+    def test_signature_does_not_keep_function_alive(self):
+        def foo(bar):
+            pass
+
+        signature(foo)
+        ref = weakref.ref(foo)
+        del foo
+        gc.collect()
+        assert ref() is None
+
+    def test_signature_callable_object_and_partial(self):
+        class Foo:
+            def __call__(self, bar, **kwargs):
+                pass
+
+        def baz(bar, qux):
+            pass
+
+        assert signature(Foo()) == (("bar",), "kwargs")
+        assert signature(partial(baz, 1)) == (("qux",), None)
+
+    def test_signature_other_callables_inspected_each_time(self):
+        class Foo:
+            def __call__(self, bar):
+                pass
+
+        def baz(bar, qux):
+            pass
+
+        callables = [Foo(), partial(baz, 1), len, types.MethodType(len, Foo())]
+        with mock.patch("inspect.signature", wraps=inspect.signature) as spy:
+            for fn in callables + callables:
+                signature(fn)
+        assert spy.call_count == 2 * len(callables)
+
+    def test_signature_functions_with_the_same_decorator(self):
+        def decorator(fn):
+            @wraps(fn)
+            def wrapper(*args, **kwargs):
+                return fn(*args, **kwargs)
+
+            return wrapper
+
+        @decorator
+        def foo(bar):
+            pass
+
+        @decorator
+        def baz(qux, quux):
+            pass
+
+        assert signature(foo) == (("bar",), None)
+        assert signature(baz) == (("qux", "quux"), None)
 
     def test_catch_all_kwargs(self):
         def foo(bar, baz, **kwargs):
