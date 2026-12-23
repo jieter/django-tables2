@@ -270,6 +270,23 @@ class ColumnNameTest(TestCase):
         for i in range(10):
             Person.objects.create(first_name=f"Bob {i}", last_name="Builder")
 
+    def test_method_short_description(self):
+        class PersonTable(tables.Table):
+            link = tables.Column(accessor="get_absolute_url")
+            job = tables.Column(accessor="occupation__get_absolute_url")
+            custom = tables.Column(accessor="occupation__get_absolute_url", verbose_name="URL")
+
+        with (
+            mock.patch.object(Person.get_absolute_url, "short_description", "profile", create=True),
+            mock.patch.object(
+                Occupation.get_absolute_url, "short_description", "job link", create=True
+            ),
+        ):
+            table = PersonTable(Person.objects.all())
+            self.assertEqual(table.columns["custom"].header, "URL")
+            self.assertEqual(table.columns["job"].header, "Job link")
+            self.assertEqual(table.columns["link"].header, "Profile")
+
     def test_column_verbose_name(self):
         """
         When using queryset data as input for a table, default to using model field

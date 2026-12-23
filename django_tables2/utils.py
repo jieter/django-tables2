@@ -414,21 +414,29 @@ class Accessor(str):
 
     def get_field(self, model):
         """Return the django model field for model in context, following relations."""
+        return self._get_field_and_description(model)[0]
+
+    def _get_field_and_description(self, model):
+        """Find the last field and any label on a terminal model method."""
         if not hasattr(model, "_meta"):
-            return
+            return None, None
 
         field = None
-        for bit in self.bits:
+        bits = self.bits
+        for index, bit in enumerate(bits):
             try:
                 field = model._meta.get_field(bit)
             except FieldDoesNotExist:
+                if index == len(bits) - 1 and (field is None or field.is_relation):
+                    method = inspect.getattr_static(model, bit, None)
+                    return field, getattr(method, "short_description", None)
                 break
 
             if hasattr(field, "remote_field"):
                 rel = getattr(field, "remote_field", None)
                 model = getattr(rel, "model", model)
 
-        return field
+        return field, None
 
     def penultimate(self, context, quiet=True):
         """

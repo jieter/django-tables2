@@ -646,8 +646,9 @@ class BoundColumn:
 
         In order of preference, this will return:
           1) The column's explicitly defined `verbose_name`
-          2) The model's `verbose_name` with the first letter capitalized (if applicable)
-          3) Fall back to the column name, with first letter capitalized.
+          2) The model method's `short_description`, if set
+          3) The model's `verbose_name` with the first letter capitalized (if applicable)
+          4) Fall back to the column name, with first letter capitalized.
 
         Any `verbose_name` that was not passed explicitly in the column
         definition is returned with the first character capitalized in keeping
@@ -671,8 +672,10 @@ class BoundColumn:
         # Try to use a model field's verbose_name
         model = self._table.data.model
         if model:
-            field = Accessor(self.accessor).get_field(model)
-            if field:
+            field, description = Accessor(self.accessor)._get_field_and_description(model)
+            if description is not None:
+                name = description
+            elif field:
                 if hasattr(field, "field"):
                     name = field.field.verbose_name
                 else:

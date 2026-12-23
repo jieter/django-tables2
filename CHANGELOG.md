@@ -1,6 +1,7 @@
 # Change log
 
 ## unreleased
+- Use a model method’s `short_description` for column headers, including across relations (#757).
 - Restore the previous `table.context` after `{% render_table %}` instead of deleting it,
   fixing an `AttributeError` when the tag is used on the same table instance twice in the same rendering pass.
 - Add trove classifier for Django 6.1
