@@ -4,6 +4,7 @@
 - Restore the previous `table.context` after `{% render_table %}` instead of deleting it,
   fixing an `AttributeError` when the tag is used on the same table instance twice in the same rendering pass.
 - Add trove classifier for Django 6.1
+- Cache the signature of functions and methods called for each cell, so large tables render and export faster.
 
 ## 3.0.1 (2026-08-29)
 - Add support for Django 6.1
