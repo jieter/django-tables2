@@ -1,5 +1,7 @@
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
+from django.utils.encoding import force_str
+from django.utils.hashable import make_hashable
 
 from .columns.linkcolumn import BaseLinkColumn
 from .columns.manytomanycolumn import ManyToManyColumn
@@ -150,7 +152,23 @@ class BoundRow:
                 field = accessor.get_field(self.record)
                 display_fn = getattr(penultimate, f"get_{remainder}_display", None)
                 if getattr(field, "choices", ()) and display_fn:
-                    value = display_fn()
+                    display_func = getattr(display_fn, "func", None)
+                    if getattr(display_func, "__func__", None) is models.Model._get_FIELD_display:
+                        cache = getattr(self._table, "_field_choices_cache", None)
+                        if cache is None:
+                            cache = self._table._field_choices_cache = {}
+                        cache_key = (type(penultimate), field.attname)
+                        if cache_key not in cache:
+                            cache[cache_key] = {
+                                make_hashable(k): v for k, v in field.flatchoices
+                            }
+                        raw_value = getattr(penultimate, field.attname)
+                        value = cache[cache_key].get(
+                            make_hashable(raw_value),
+                            force_str(raw_value, strings_only=True),
+                        )
+                    else:
+                        value = display_fn()
                     remainder = None
             except FieldDoesNotExist:
                 pass
