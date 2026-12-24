@@ -177,9 +177,7 @@ class RowsTest(SimpleTestCase):
             class Meta:
                 model = CustomDisplayModel
 
-        tab = CustomDisplayTable(
-            [CustomDisplayModel(status="a"), CustomDisplayModel(status="b")]
-        )
+        tab = CustomDisplayTable([CustomDisplayModel(status="a"), CustomDisplayModel(status="b")])
         values = [row.get_cell("status") for row in tab.rows]
 
         self.assertEqual(values, ["custom:a", "custom:b"])

@@ -159,9 +159,7 @@ class BoundRow:
                             cache = self._table._field_choices_cache = {}
                         cache_key = (type(penultimate), field.attname)
                         if cache_key not in cache:
-                            cache[cache_key] = {
-                                make_hashable(k): v for k, v in field.flatchoices
-                            }
+                            cache[cache_key] = {make_hashable(k): v for k, v in field.flatchoices}
                         raw_value = getattr(penultimate, field.attname)
                         value = cache[cache_key].get(
                             make_hashable(raw_value),
