@@ -124,6 +124,65 @@ class RowsTest(SimpleTestCase):
         row = tab.rows[0]
         self.assertEqual(row.get_cell("a"), "valA")
 
+    def test_get_cell_display_caches_callable_choices(self):
+        calls = 0
+
+        def get_choices():
+            nonlocal calls
+            calls += 1
+            return [("a", "valA"), ("b", "valB")]
+
+        class ChoiceModel(models.Model):
+            status = models.CharField(max_length=1, null=True, choices=get_choices)
+
+            class Meta:
+                app_label = "tests"
+
+        class ChoiceTable(tables.Table):
+            status = tables.Column()
+
+            class Meta:
+                model = ChoiceModel
+
+        records = [
+            ChoiceModel(status="a"),
+            ChoiceModel(status="b"),
+            ChoiceModel(status="a"),
+            ChoiceModel(status=None),
+            ChoiceModel(status="x"),
+        ]
+        tab = ChoiceTable(records)
+        values = [row.get_cell("status") for row in tab.rows]
+
+        self.assertEqual(values, ["valA", "valB", "valA", "—", "x"])
+        self.assertEqual(calls, 1)
+
+    def test_get_cell_display_respects_custom_override(self):
+        override_calls = 0
+
+        class CustomDisplayModel(models.Model):
+            status = models.CharField(max_length=1, choices=[("a", "valA")])
+
+            def get_status_display(self):
+                nonlocal override_calls
+                override_calls += 1
+                return f"custom:{self.status}"
+
+            class Meta:
+                app_label = "tests"
+
+        class CustomDisplayTable(tables.Table):
+            status = tables.Column()
+
+            class Meta:
+                model = CustomDisplayModel
+
+        tab = CustomDisplayTable([CustomDisplayModel(status="a"), CustomDisplayModel(status="b")])
+        values = [row.get_cell("status") for row in tab.rows]
+
+        self.assertEqual(values, ["custom:a", "custom:b"])
+        self.assertEqual(override_calls, 2)
+
     def test_even_odd_css_class(self):
         """Test for BoundRow.get_even_odd_css_class() method."""
 
