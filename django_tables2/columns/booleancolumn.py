@@ -38,7 +38,7 @@ class BooleanColumn(Column):
             # If that's the case, we need to inverse lookup the value to convert
             # to a boolean we can use.
             if hasattr(field, "choices") and field.choices is not None and len(field.choices) > 0:
-                value = next(val for val, name in field.choices if name == value)
+                value = next(val for val, name in field.flatchoices if name == value)
 
         value = bool(value)
         return value

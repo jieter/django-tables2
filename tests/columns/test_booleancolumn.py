@@ -8,6 +8,22 @@ from ..utils import attrs, build_request, parse
 
 
 class BooleanColumnTest(TestCase):
+    def test_grouped_boolean_choices(self):
+        class GroupedBooleanModel(models.Model):
+            active = models.BooleanField(choices=[("State", [(True, "Yes"), (False, "No")])])
+
+            class Meta:
+                app_label = "django_tables2_test"
+
+        class Table(tables.Table):
+            class Meta:
+                model = GroupedBooleanModel
+
+        for active in (True, False):
+            row = Table([GroupedBooleanModel(active=active)]).rows[0]
+            self.assertEqual(row.get_cell_value("active"), str(active))
+            self.assertIn(f'class="{str(active).lower()}"', row.get_cell("active"))
+
     def test_should_be_used_for_booleanfield(self):
         class BoolModel(models.Model):
             field = models.BooleanField()
