@@ -113,14 +113,23 @@ the `last_name` column::
         def render_name(self, value, record):
             return format_html("<b>{} {}</b>", value, record.last_name)
 
-If you need to access logged-in user (or request in general) in your render methods, you can reach it through
-`self.request`::
+To use ``self.request`` in a render method, pass the request when creating
+the table or call ``RequestConfig(request).configure(table)`` on an existing
+table. `.SingleTableMixin` does this for you. Passing the request only in the
+template context does not set ``self.request`` on an existing table.
 
-    def render_count(self, value):
-        if self.request.user.is_authenticated():
-            return value
-        else:
-            return '---'
+For example, to show a count only to authenticated users::
+
+    class CountTable(tables.Table):
+        count = tables.Column()
+
+        def render_count(self, value):
+            if self.request.user.is_authenticated:
+                return value
+            return "---"
+
+    # In the view
+    table = CountTable(data, request=request)
 
 .. important::
 
