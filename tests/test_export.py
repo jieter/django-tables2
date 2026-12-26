@@ -61,6 +61,19 @@ class View(ExportMixin, tables.SingleTableView):
 class TableExportTest(TestCase):
     """Test for null/None values in exports (#474)."""
 
+    def test_export_footers(self):
+        class TotalsTable(tables.Table):
+            item = tables.Column(footer="Total")
+            count = tables.Column(footer=lambda table: len(table.data))
+
+        table = TotalsTable([{"item": "Book", "count": 1}])
+        self.assertEqual(
+            TableExport("csv", table).export().splitlines(), ["Item,Count", "Book,1", "Total,1"]
+        )
+
+        table.show_footer = False
+        self.assertEqual(TableExport("csv", table).export().splitlines(), ["Item,Count", "Book,1"])
+
     def test_None_values(self):
         table = Table(
             [
