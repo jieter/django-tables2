@@ -164,3 +164,62 @@ If you want to render more than one button, you could use something like this::
 
     This example assumes you define a list of possible
     export formats on your view instance in attribute ``export_formats``.
+
+
+Writing a CSV outside the request
+---------------------------------
+
+If an export takes longer than a request can stay open, move table construction
+and file writing into a worker. Creating a ``TableExport`` already builds the
+complete dataset. Deferring just the call to ``export()`` leaves that work in
+the view.
+
+For CSV, pass the rows from `.Table.as_values()` to ``csv.writer``. Suppose a
+month-end report lists the smallest number of invoices that add up to each
+payment. A blank count means no match. Try two batches in the Django shell::
+
+    import csv
+    from io import StringIO
+    from itertools import islice
+
+    import django_tables2 as tables
+
+
+    class InvoiceCounts(tables.Table):
+        review_id = tables.Column(verbose_name="review_id")
+        minimum_invoices = tables.Column(verbose_name="minimum_invoices")
+
+
+    def write_counts(rows, output, batch_size=500):
+        if batch_size < 1:
+            raise ValueError("Expected a positive batch size")
+        writer = csv.writer(output)
+        writer.writerow(next(InvoiceCounts([]).as_values()))
+        rows = iter(rows)
+        while batch := list(islice(rows, batch_size)):
+            values = InvoiceCounts(batch).as_values()
+            next(values)  # Each table starts with its own header.
+            writer.writerows(values)
+
+
+    rows = [
+        {"review_id": 2, "minimum_invoices": 2},
+        {"review_id": 3, "minimum_invoices": None},
+    ]
+    output = StringIO(newline="")
+    write_counts(rows, output, batch_size=1)
+    assert output.getvalue().splitlines() == ["review_id,minimum_invoices", "2,2", "3,"]
+
+An empty input still writes one header. In a worker, replace ``StringIO`` with
+a private temporary text file opened with ``newline=""``. For a queryset, use
+``queryset.order_by("pk").iterator(chunk_size=500)`` to order the rows before
+splitting them into batches.
+
+Use fixed columns and put the rows in their final order first. Sorting a
+table would sort only its batch. Each table holds at most 500 rows with the
+default batch size. Your database driver may still buffer more. Rendering
+each cell takes the same amount of work.
+
+Save the approved selection and requester in your application. Pass the saved
+export ID to the worker, recheck access before reading the rows and make the
+file available only after the write succeeds. Check access again on download.
