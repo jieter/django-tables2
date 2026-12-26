@@ -493,6 +493,9 @@ class Table(metaclass=DeclarativeColumnsMetaclass):
                 force_str(row.get_cell_value(column.name), strings_only=True) for column in columns
             ]
 
+        if self.show_footer and any(column.has_footer() for column in columns):
+            yield [force_str(column.footer, strings_only=True) for column in columns]
+
     def has_footer(self):
         """Return True if any of the columns define a ``_footer`` attribute or a ``render_footer()`` method."""
         return self.show_footer and any(column.has_footer() for column in self.columns)
