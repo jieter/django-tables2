@@ -1,5 +1,6 @@
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 
 try:
     from tablib import Dataset
@@ -93,7 +94,7 @@ class TableExport:
         """
         response = HttpResponse(content_type=self.content_type())
         if filename is not None:
-            response["Content-Disposition"] = f'attachment; filename="{filename}"'
+            response["Content-Disposition"] = content_disposition_header(True, filename)
 
         response.write(self.export())
         return response
