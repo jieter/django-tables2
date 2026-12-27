@@ -154,6 +154,23 @@ class ExportViewTest(TestCase):
         with self.assertRaisesMessage(TypeError, 'Export format "exe" is not supported.'):
             TableExport(table=table, export_format="exe")
 
+    def test_should_validate_formats_defined_by_the_export_class(self):
+        class TextExport(TableExport):
+            FORMATS = {"txt": "text/plain"}
+
+            def export(self):
+                return "|".join(self.dataset.headers)
+
+        view = View.as_view(export_class=TextExport)
+        response = view(build_request("/?_export=txt"))
+        self.assertEqual(response["Content-Type"], "text/plain")
+        self.assertEqual(response.content, b"First name|Surname")
+
+        response = view(build_request("/?_export=csv"))
+        self.assertNotIn("Content-Disposition", response)
+        with self.assertRaisesMessage(TypeError, 'Export format "csv" is not supported.'):
+            TextExport("csv", Table([]))
+
     def test_should_support_json_export(self):
         response = View.as_view()(build_request("/?_export=json"))
         self.assertEqual(json.loads(response.getvalue().decode("utf8")), EXPECTED_JSON)

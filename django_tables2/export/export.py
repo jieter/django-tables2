@@ -71,9 +71,9 @@ class TableExport:
         return dataset
 
     @classmethod
-    def is_valid_format(self, export_format):
+    def is_valid_format(cls, export_format):
         """Return True if `export_format` is one of the supported export formats."""
-        return export_format is not None and export_format in TableExport.FORMATS.keys()
+        return export_format is not None and export_format in cls.FORMATS
 
     def content_type(self):
         """Return the content type for the current export format."""
