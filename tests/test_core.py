@@ -240,6 +240,14 @@ class CoreTest(SimpleTestCase):
         self.assertTrue(table.rows[0].get_cell("col1"))
         self.assertEqual(table.rows[0].get_cell("col2"), "B")
 
+    def test_sequence_iterator_with_extra_columns(self):
+        table = UnorderedTable(
+            [],
+            sequence=iter(["beta", "...", "i"]),
+            extra_columns=[("extra", tables.Column())],
+        )
+        self.assertEqual(table.columns.names(), ["beta", "alpha", "extra", "i"])
+
     def test_exclude_columns(self):
         """
         Defining ``Table.Meta.exclude`` or providing an ``exclude`` argument when

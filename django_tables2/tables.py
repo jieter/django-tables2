@@ -1,5 +1,6 @@
 import copy
 from collections import OrderedDict
+from collections.abc import Iterator
 from itertools import count
 
 from django.conf import settings
@@ -280,6 +281,8 @@ class Table(metaclass=DeclarativeColumnsMetaclass):
             raise TypeError(f"Argument data to {type(self).__name__} is required")
 
         self.exclude = exclude or self._meta.exclude
+        if isinstance(sequence, Iterator):
+            sequence = tuple(sequence)
         self.sequence = sequence
         self.data = TableData.from_data(data=data)
         self.data.set_table(self)
