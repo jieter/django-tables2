@@ -275,6 +275,32 @@ class CoreTest(SimpleTestCase):
         table = ExcludeTable([])
         self.assertEqual(table.columns.names(), ["i", "alpha", "added"])
 
+    def test_exclude_string_matches_a_whole_column_name(self):
+        class OrderTable(tables.Table):
+            id = tables.Column()
+            external_id = tables.Column()
+
+        table = OrderTable([], exclude="external_id")
+        self.assertEqual(table.columns.names(), ["id"])
+        table.exclude = "id"
+        self.assertEqual(table.columns.names(), ["external_id"])
+        table.exclude = "external_id"
+        self.assertEqual(table.columns.names(), ["id"])
+
+    def test_exclude_iterator_survives_repeated_rendering(self):
+        data = [{"i": 1, "alpha": "supplier", "beta": "private note"}]
+        table = UnorderedTable(data, exclude=iter(["alpha", "beta"]))
+        for _ in range(2):
+            self.assertEqual(table.columns.names(), ["i"])
+            self.assertNotIn("supplier", table.as_html(request))
+
+        table.exclude = iter(["i", "beta"])
+        for _ in range(2):
+            self.assertEqual(table.columns.names(), ["alpha"])
+            html = table.as_html(request)
+            self.assertIn("supplier", html)
+            self.assertNotIn("private note", html)
+
     def test_table_exclude_property_should_override_constructor_argument(self):
         class SimpleTable(tables.Table):
             a = tables.Column()

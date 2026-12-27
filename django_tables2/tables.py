@@ -1,5 +1,6 @@
 import copy
 from collections import OrderedDict
+from collections.abc import Iterator
 from itertools import count
 
 from django.conf import settings
@@ -600,6 +601,18 @@ class Table(metaclass=DeclarativeColumnsMetaclass):
     @property
     def prefixed_per_page_field(self):
         return f"{self.prefix}{self.per_page_field}"
+
+    @property
+    def exclude(self):
+        return self._exclude
+
+    @exclude.setter
+    def exclude(self, value):
+        if isinstance(value, str):
+            value = (value,)
+        elif isinstance(value, Iterator):
+            value = tuple(value)
+        self._exclude = value
 
     @property
     def sequence(self):
