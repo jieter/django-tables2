@@ -1,5 +1,6 @@
 import copy
 from collections import OrderedDict
+from collections.abc import Iterator
 from itertools import count
 
 from django.conf import settings
@@ -479,6 +480,8 @@ class Table(metaclass=DeclarativeColumnsMetaclass):
         """
         if exclude_columns is None:
             exclude_columns = ()
+        elif isinstance(exclude_columns, Iterator):
+            exclude_columns = set(exclude_columns)
 
         columns = [
             column

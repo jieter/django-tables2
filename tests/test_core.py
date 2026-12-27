@@ -589,6 +589,7 @@ class AsValuesTest(TestCase):
         table = Table(self.AS_VALUES_DATA)
 
         self.assertEqual(list(table.as_values(exclude_columns=("country",))), expected)
+        self.assertEqual(list(table.as_values(exclude_columns=iter(["country"]))), expected)
 
     def test_as_values_exclude_from_export(self):
         class Table(tables.Table):
