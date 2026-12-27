@@ -319,8 +319,8 @@ class Table(metaclass=DeclarativeColumnsMetaclass):
 
         if extra_columns is not None:
             for name, column in extra_columns:
-                if column is None and name in base_columns:
-                    del base_columns[name]
+                if column is None:
+                    base_columns.pop(name, None)
                 else:
                     base_columns[name] = column
 
@@ -340,10 +340,11 @@ class Table(metaclass=DeclarativeColumnsMetaclass):
                 sequence = ("...",)
 
         sequence = Sequence(sequence)
-        self._sequence = sequence.expand(base_columns.keys())
+        sequence.expand(base_columns.keys())
+        self._sequence = Sequence(name for name in sequence if name in base_columns)
 
         # reorder columns based on sequence.
-        base_columns = OrderedDict((x, base_columns[x]) for x in sequence if x in base_columns)
+        base_columns = OrderedDict((x, base_columns[x]) for x in self._sequence)
         self.columns = BoundColumns(self, base_columns)
         # `None` value for order_by means no order is specified. This means we
         # `shouldn't touch our data's ordering in any way. *However*

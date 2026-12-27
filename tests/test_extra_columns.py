@@ -63,6 +63,25 @@ class DynamicColumnsTest(TestCase):
         # this new instance should not have the extra columns added to the first instance.
         self.assertEqual(list(MyTable(data).columns.columns.keys()), ["name"])
 
+    def test_remove_column_in_sequence(self):
+        class MyTable(tables.Table):
+            name = tables.Column()
+            country = tables.Column()
+
+            class Meta:
+                sequence = ("country", "...")
+
+        table = MyTable(data, extra_columns=[("country", None)])
+        self.assertEqual(table.columns.names(), ["name"])
+        self.assertEqual(MyTable(data).columns.names(), ["country", "name"])
+
+    def test_remove_absent_column(self):
+        class MyTable(tables.Table):
+            name = tables.Column()
+
+        table = MyTable(data, extra_columns=[("country", None)])
+        self.assertEqual(table.columns.names(), ["name"])
+
     def test_sorting_on_dynamically_added_columns(self):
         class MyTable(tables.Table):
             name = tables.Column()
