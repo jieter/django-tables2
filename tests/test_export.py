@@ -182,6 +182,18 @@ class ExportViewTest(TestCase):
         response = View.as_view()(build_request("/?_export=json"))
         self.assertEqual(response["Content-Disposition"], 'attachment; filename="people.json"')
 
+    def test_should_support_unicode_filename(self):
+        response = View.as_view(export_name="订单")(build_request("/?_export=csv"))
+        self.assertEqual(
+            response["Content-Disposition"], "attachment; filename*=utf-8''%E8%AE%A2%E5%8D%95.csv"
+        )
+
+    def test_should_escape_quotes_in_filename(self):
+        response = View.as_view(export_name='June "orders"')(build_request("/?_export=csv"))
+        self.assertEqual(
+            response["Content-Disposition"], r'attachment; filename="June \"orders\".csv"'
+        )
+
     def test_function_view(self):
         """Test the code used in the docs."""
 
