@@ -67,3 +67,23 @@ spelling_word_list_filename = "spelling_wordlist.txt"
 spelling_show_suggestions = True
 
 myst_heading_anchors = 3
+
+
+def set_changelog_source_link(app, pagename, templatename, context, doctree):
+    if pagename != "pages/CHANGELOG" or not context.get("display_github"):
+        return
+
+    # Sphinx builds the symlinked page from docs/pages, but GitHub only has
+    # the source file at the repository root.
+    host = context.get("github_host", "github.com")
+    owner = context["github_user"]
+    repository = context["github_repo"]
+    ref = context["github_version"]
+    mode = context.get("theme_vcs_pageview_mode") or "blob"
+    metadata = dict(context.get("meta") or {})
+    metadata["github_url"] = f"https://{host}/{owner}/{repository}/{mode}/{ref}/CHANGELOG.md"
+    context["meta"] = metadata
+
+
+def setup(app):
+    app.connect("html-page-context", set_changelog_source_link)
