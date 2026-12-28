@@ -1,6 +1,7 @@
 # Change log
 
 ## unreleased
+- Avoid showing a nonexistent next page in `LazyPaginator` when the fetched rows exactly fill a page or the last rows are orphans.
 - Restore the previous `table.context` after `{% render_table %}` instead of deleting it,
   fixing an `AttributeError` when the tag is used on the same table instance twice in the same rendering pass.
 - Add trove classifier for Django 6.1

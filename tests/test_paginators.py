@@ -71,6 +71,25 @@ class LazyPaginatorTest(TestCase):
         self.assertEqual(paginator.page(98).object_list, list(range(971, 981)))
         self.assertEqual(paginator.num_pages, 100)
 
+    def test_lookahead_only_counts_pages_with_non_orphan_items(self):
+        for total, per_page, orphans, look_ahead, current in (
+            (2, 1, 0, 1, 1),
+            (29, 10, 0, 2, 2),
+            (30, 10, 0, 2, 2),
+            (31, 10, 0, 2, 2),
+            (31, 10, 2, 2, 2),
+            (32, 10, 2, 2, 2),
+            (33, 10, 2, 2, 2),
+        ):
+            with self.subTest(total=total, per_page=per_page, orphans=orphans):
+                objects = list(range(total))
+                expected = Paginator(objects, per_page, orphans=orphans)
+                paginator = LazyPaginator(objects, per_page, look_ahead=look_ahead, orphans=orphans)
+                self.assertEqual(
+                    paginator.page(current).object_list, expected.page(current).object_list
+                )
+                self.assertEqual(paginator.num_pages, expected.num_pages)
+
     def test_number_is_none(self):
         """When number=None is supplied, the paginator should serve its first page."""
         objects = list(range(1, 1000))

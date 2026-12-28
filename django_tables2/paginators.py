@@ -85,8 +85,8 @@ class LazyPaginator(Paginator):
         objects = list(self.object_list[bottom : top + self.orphans + look_ahead_items])
         objects_count = len(objects)
         if objects_count > (self.per_page + self.orphans):
-            # If another page is found, increase the total number of pages.
-            self._num_pages = number + (objects_count // self.per_page)
+            # Each extra page must have a row that cannot fit as an orphan on the previous page.
+            self._num_pages = number + (objects_count - self.orphans - 1) // self.per_page
             # In any case,  return only objects for this page.
             objects = objects[: self.per_page]
         elif (number != 1) and (objects_count <= self.orphans):
