@@ -67,6 +67,47 @@ when one is not explicitly defined.
     `SingleTableMixin` directly.
 
 
+Adding columns at runtime
+-------------------------
+
+Use ``extra_columns`` when the column names are only known at runtime.
+Pass a sequence of ``(name, Column(...))`` pairs from ``get_table_kwargs()``.
+For example, each row below has measurements keyed by year. An accessor
+selects the value for its column, and missing measurements use the table's
+usual default.
+
+.. code-block:: python
+
+    from django_tables2 import Column, SingleTableView, Table
+
+
+    class HeightTable(Table):
+        child = Column()
+
+
+    class HeightView(SingleTableView):
+        table_class = HeightTable
+        table_data = [
+            {"child": "Amelia", "height": {"2023": 145, "2024": 152}},
+            {"child": "Noah", "height": {"2024": 138}},
+        ]
+
+        def get_table_kwargs(self):
+            kwargs = super().get_table_kwargs()
+            years = sorted({year for row in self.table_data for year in row["height"]})
+            kwargs["extra_columns"] = [
+                (f"height_{year}", Column(
+                    accessor=f"height__{year}", verbose_name=year, orderable=False,
+                ))
+                for year in years
+            ]
+            return kwargs
+
+The added columns belong to the table instance. The same ``HeightTable``
+class can be used for another set of years without modifying its declared
+columns.
+
+
 Multiple tables using `.MultiTableMixin`
 ----------------------------------------
 
