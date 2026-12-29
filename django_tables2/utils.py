@@ -461,7 +461,7 @@ class AttributeDict(OrderedDict):
     See `.as_html` for a usage example.
     """
 
-    blacklist = ("th", "td", "_ordering", "thead", "tbody", "tfoot")
+    blacklist = ("th", "th_link", "td", "_ordering", "thead", "tbody", "tfoot")
 
     def _iteritems(self):
         for key, v in self.items():

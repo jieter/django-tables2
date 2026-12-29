@@ -11,7 +11,8 @@
                 {% for column in table.columns %}
                     <th {{ column.attrs.th.as_html }} scope="col">
                         {% if column.orderable %}
-                            <a href="{% querystring_replace table.prefixed_order_by_field=column.order_by_alias.next %}">{{ column.header }}</a>
+                            {% querystring_replace table.prefixed_order_by_field=column.order_by_alias.next as=order_by_url %}
+                            <a {% render_attrs column.th_link_attrs href=order_by_url %}>{{ column.header }}</a>
                         {% else %}
                             {{ column.header }}
                         {% endif %}

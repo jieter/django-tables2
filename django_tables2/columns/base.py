@@ -171,6 +171,7 @@ class Column:
             By default `.Column` supports:
 
              - ``th`` -- ``table/thead/tr/th`` elements
+             - ``th_link`` -- ordering links inside header cells
              - ``td`` -- ``table/tbody/tr/td`` elements
              - ``cell`` -- fallback if ``th`` or ``td`` is not defined
              - ``a`` -- To control the attributes for the ``a`` tag if the cell
@@ -500,6 +501,15 @@ class BoundColumn:
         attrs["tf"]["class"] = self.get_td_class(attrs["tf"])
 
         return attrs
+
+    @property
+    def th_link_attrs(self):
+        """Evaluate ordering link attributes only when rendering a sortable header."""
+        attrs = self.column.attrs.get("th_link", self._table.attrs.get("th_link", {}))
+        return computed_values(
+            {key: value for key, value in attrs.items() if key.lower() != "href"},
+            kwargs={"table": self._table, "bound_column": self},
+        )
 
     def _get_cell_class(self, attrs):
         """Return a set of the classes from the class key in ``attrs``."""

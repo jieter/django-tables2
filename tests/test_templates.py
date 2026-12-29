@@ -36,6 +36,60 @@ MEMORY_DATA = [
 
 
 class TemplateTest(TestCase):
+    def test_ordering_link_attrs(self):
+        class Table(tables.Table):
+            name = tables.Column(
+                linkify=lambda record: "/detail/",
+                attrs={
+                    "th_link": {
+                        "hx-target": "#countries",
+                        "title": lambda bound_column: f'Sort by "{bound_column.name}"',
+                        "href": "/ignored/",
+                    },
+                    "a": {"class": "detail"},
+                },
+            )
+            population = tables.Column()
+            capital = tables.Column(orderable=False)
+
+        request = build_request("/?filter=a&list-sort=name")
+        for template in (
+            "table",
+            "bootstrap",
+            "bootstrap-responsive",
+            "bootstrap4",
+            "bootstrap4-responsive",
+            "bootstrap5",
+            "bootstrap5-responsive",
+            "semantic",
+        ):
+            with self.subTest(template=template):
+                table = Table(
+                    MEMORY_DATA,
+                    attrs={"th_link": {"data-prefix": lambda table: table.prefix}},
+                    template_name=f"django_tables2/{template}.html",
+                    prefix="list-",
+                    order_by="name",
+                )
+                root = parse(table.as_html(request))
+                name, population, capital = root.findall(".//thead/tr/th")
+                self.assertEqual(
+                    name.find("a").attrib,
+                    {
+                        "href": "?filter=a&list-sort=-name",
+                        "hx-target": "#countries",
+                        "title": 'Sort by "name"',
+                    },
+                )
+                self.assertNotIn("th_link", root.find(".//table").attrib)
+                self.assertNotIn("hx-target", name.attrib)
+                self.assertEqual(population.find("a").get("data-prefix"), "list-")
+                self.assertIsNone(capital.find("a"))
+                self.assertEqual(
+                    root.find(".//tbody/tr/td/a").attrib,
+                    {"href": "/detail/", "class": "detail"},
+                )
+
     @override_settings(DJANGO_TABLES2_TEMPLATE="foo/bar.html")
     def test_template_override_in_settings(self):
         class Table(tables.Table):
