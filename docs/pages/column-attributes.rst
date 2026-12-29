@@ -25,6 +25,22 @@ Have a look at each column's API reference to find which elements are supported.
 If you need to add some extra attributes to column's tags rendered in the
 footer, use key name ``tf``, as described in section on :ref:`css`.
 
+Use ``th_link`` to set attributes on the ordering link inside a header cell.
+For example, a table can give all ordering links a class and provide different
+attributes for one column::
+
+    class CountryTable(tables.Table):
+        name = tables.Column(attrs={"th_link": {"hx-target": "#countries"}})
+        population = tables.Column()
+
+        class Meta:
+            attrs = {"th_link": {"class": "sort-link"}}
+
+The name link gets ``hx-target`` and the population link gets ``class``.
+The table generates the ``href`` for sorting and ignores any ``href`` in
+``th_link``. Non-orderable columns have no ordering link. Use ``a`` for links
+in data cells.
+
 Callables passed in this dict will be called, with optional kwargs ``table``,
 ``bound_column`` ``record`` and ``value``, with the return value added. For example::
 
